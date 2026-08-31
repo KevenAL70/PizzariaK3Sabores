@@ -398,7 +398,7 @@
 
         <div class="row" style="margin-top:20px">
           <div class="actions">
-            <button type="submit" class="primary">Confirmar Pedido (WhatsApp)</button>
+            <button type="submit" class="primary">Confirmar Pedido</button>
             <button type="button" id="waFallback" class="ghost">Abrir WhatsApp (Manual)</button>
           </div>
         </div>
@@ -409,7 +409,10 @@
   </div>
 
 <script>
-  const PIZZARIA_PHONE = "+558592321310";
+  // Variáveis atualizadas da API
+  const PIZZARIA_PHONE = "5585992321310"; // Novo número formatado (Country code + DDD + Num)
+  const API_URL = "SUA_URL_DA_API_AQUI/messages/send"; // Ex: URL do webhook/servidor da api
+  const API_TOKEN = "SEU_TOKEN_AQUI"; // Token de autenticação da sua API
 
   const menuData = [
     {
@@ -743,20 +746,59 @@
     ].join("\n");
   }
 
-  document.getElementById('form-pedido').addEventListener('submit', (e) => {
+  // EVENTO DE SUBMIT ALTERADO: INTEGRAÇÃO COM A API E FALLBACK MANTIDO
+  document.getElementById('form-pedido').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (Object.keys(cart).length === 0) {
       alert("Escolha pelo menos 1 item antes de confirmar o pedido.");
       return;
     }
+    
     const mensagem = generateMessage();
-    const waUrl = `https://wa.me/${PIZZARIA_PHONE.replace(/\D/g, '')}?text=${encodeURIComponent(mensagem)}`;
-    window.open(waUrl, "_blank");
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const originalText = submitBtn.textContent;
+    
+    // Estado de "carregando"
+    submitBtn.textContent = "Processando Pedido...";
+    submitBtn.disabled = true;
+
+    try {
+      // 1) Tentativa de envio via API do WhatsApp
+      const response = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": API_TOKEN // Se a sua API usa "Authorization: Bearer X", substitua a chave
+        },
+        body: JSON.stringify({
+          number: PIZZARIA_PHONE,
+          text: mensagem // Dependendo da sua API, esta chave pode se chamar "message"
+        })
+      });
+
+      if (response.ok) {
+        // Pedido disparado com sucesso no sistema (Background)
+        alert("Recebemos o seu pedido pelo sistema! Entraremos em contato.");
+      } else {
+        // Força erro para cair no Catch e disparar o Fallback abaixo
+        throw new Error("Erro na API.");
+      }
+    } catch (error) {
+      console.warn("API indisponível ou não configurada, abrindo WhatsApp diretamente...");
+      // 2) Fallback: Mantida a função original para abrir o WhatsApp se a API falhar
+      const waUrl = `https://wa.me/${PIZZARIA_PHONE}?text=${encodeURIComponent(mensagem)}`;
+      window.open(waUrl, "_blank");
+    } finally {
+      // Restaura o botão independente de sucesso/falha
+      submitBtn.textContent = originalText;
+      submitBtn.disabled = false;
+    }
   });
 
+  // Botão explícito mantido intocado caso o usuário queira abrir o Whats direto
   document.getElementById('waFallback').addEventListener('click', () => {
     const mensagem = generateMessage();
-    const waUrl = `https://wa.me/${PIZZARIA_PHONE.replace(/\D/g, '')}?text=${encodeURIComponent(mensagem)}`;
+    const waUrl = `https://wa.me/${PIZZARIA_PHONE}?text=${encodeURIComponent(mensagem)}`;
     window.open(waUrl, "_blank");
   });
 
